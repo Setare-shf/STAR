@@ -1,8 +1,4 @@
 package com.example.soring.boot_project.contoroller;
-import com.example.soring.boot_project.Dto.AssignCategoriesDto;
-import com.example.soring.boot_project.Dto.CreateCategoryDto;
-import com.example.soring.boot_project.Service.CategoryService;
-import com.example.soring.boot_project.Service.UserCategoryService;
 import com.example.soring.boot_project.model.Role;
 import com.example.soring.boot_project.model.User;
 import com.example.soring.boot_project.repository.RoleRepository;
@@ -25,24 +21,17 @@ public class UserController {
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final BCryptPasswordEncoder bCryptPasswordEncoder;
-    private final CategoryService categoryService;
-    private final UserCategoryService userCategoryService;
 
 
 
     //constructor
-    public UserController(UserRepository userRepository,
-                          RoleRepository roleRepository,
-                          BCryptPasswordEncoder bCryptPasswordEncoder,
-                          CategoryService categoryService,
-                          UserCategoryService userCategoryService) {
+
+
+    public UserController(UserRepository userRepository, RoleRepository roleRepository, BCryptPasswordEncoder bCryptPasswordEncoder) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.bCryptPasswordEncoder = bCryptPasswordEncoder;
-        this.categoryService = categoryService;
-        this.userCategoryService = userCategoryService;
     }
-
 
     // super admin فقط میتونه اضافه کنه
     @PreAuthorize("hasRole('SUPER_ADMIN')")
@@ -138,18 +127,6 @@ public class UserController {
         }
     }
 
-    @PostMapping("/categories")
-    public ResponseEntity<?> createCategory(@RequestBody CreateCategoryDto dto) {
-        return ResponseEntity.ok(categoryService.createCategory(dto));
-    }
 
-    @PostMapping("/users/{id}/assign-categories")
-    public ResponseEntity<?> assignCategories(
-            @PathVariable Long id,
-            @RequestBody AssignCategoriesDto dto
-    ) {
-        userCategoryService.assignCategories(id, dto);
-        return ResponseEntity.ok("Categories assigned");
-    }
 
 }

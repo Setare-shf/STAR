@@ -16,6 +16,7 @@ import java.util.Set;
 @Builder
 @Table(name = "users")
 public class User {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -30,9 +31,6 @@ public class User {
             inverseJoinColumns = @JoinColumn(name = "role_id")
     )
     private Set<Role> roles;
-
-    // getter و setter ها توسط @Data لومبوک ایجاد میشن
-    // نیازی به نوشتن دستی نیست
 
     @Override
     public boolean equals(Object o) {
