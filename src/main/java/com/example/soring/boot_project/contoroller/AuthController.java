@@ -1,75 +1,74 @@
 package com.example.soring.boot_project.contoroller;
-
 import com.example.soring.boot_project.Config.JWTUtility;
+import com.example.soring.boot_project.model.Role;
 import com.example.soring.boot_project.model.User;
+import com.example.soring.boot_project.repository.RoleRepository;
 import com.example.soring.boot_project.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.authentication.*;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
-
+import java.util.Set;
 @RestController
 @RequestMapping("/auth")
+@RequiredArgsConstructor
 public class AuthController {
+
+    private final AuthenticationManager authenticationManager;
     private final JWTUtility jwtUtility;
-    private final UserDetailsService userDetailsService;
-    private final PasswordEncoder passwordEncoder;
     private final UserRepository userRepository;
-
-    public AuthController(JWTUtility jwtUtility, UserDetailsService userDetailsService,
-                          PasswordEncoder passwordEncoder, UserRepository userRepository) {
-        this.jwtUtility = jwtUtility;
-        this.userDetailsService = userDetailsService;
-        this.passwordEncoder = passwordEncoder;
-        this.userRepository = userRepository;
-    }
-
-    //تست
-    @GetMapping("/test")
-    public String test() {
-        return "Auth endpoint is working!";
-    }
+    private final RoleRepository roleRepository;
+    private final PasswordEncoder passwordEncoder;
 
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody LoginRequest request) {
         try {
-            String token = jwtUtility.generateToken(request.getUsername());
-            return ResponseEntity.ok(Map.of(
-                    "token", token,
-                    "message", "Login successful"
-            ));
+            Authentication auth = authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword())
+            );
+
+            UserDetails userDetails = (UserDetails) auth.getPrincipal();
+            String token = jwtUtility.generateToken(userDetails.getUsername());
+
+            return ResponseEntity.ok(Map.of("token", token, "username", userDetails.getUsername(), "roles", userDetails.getAuthorities()));
+        } catch (BadCredentialsException ex) {
+            return ResponseEntity.status(401).body("Invalid credentials");
         } catch (Exception e) {
-            return ResponseEntity.status(401).body("Login failed: " + e.getMessage());
+            return ResponseEntity.status(500).body("Auth error: " + e.getMessage());
         }
     }
 
-    // این endpoint رو اضافه کن
     @PostMapping("/register")
-    public ResponseEntity<?> register(@RequestBody RegisterRequest request) {
-        try {
-            // بررسی وجود کاربر
-            if (userRepository.findByUsername(request.getUsername()).isPresent()) {
-                return ResponseEntity.badRequest().body("Username already exists");
-            }
-
-            // ایجاد کاربر جدید
-            User user = new User();
-            user.setUsername(request.getUsername());
-            user.setPassword(passwordEncoder.encode(request.getPassword()));
-
-
-            userRepository.save(user);
-
-            return ResponseEntity.ok("User registered successfully: " + request.getUsername());
-
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body("Registration failed: " + e.getMessage());
+    public ResponseEntity<?> register(@RequestBody RegisterRequest req) {
+        if (userRepository.findByUsername(req.getUsername()).isPresent()) {
+            return ResponseEntity.badRequest().body("Username already exists");
         }
+
+        User u = new User();
+        u.setUsername(req.getUsername());
+        u.setPassword(passwordEncoder.encode(req.getPassword()));
+
+        String roleName = (req.getRole() == null || req.getRole().isBlank()) ? "ROLE_REPORTER" : req.getRole().toUpperCase();
+        // if user passed "SUPER_ADMIN" convert to ROLE_SUPER_ADMIN etc.
+        if (!roleName.startsWith("ROLE_")) roleName = "ROLE_" + roleName;
+
+        Role role = roleRepository.findByName(roleName);
+        if (role == null) {
+            role = Role.builder().name(roleName).build();
+            roleRepository.save(role);
+        }
+
+        u.setRoles(Set.of(role));
+        User saved = userRepository.save(u);
+        return ResponseEntity.ok(Map.of("id", saved.getId(), "username", saved.getUsername()));
     }
 
-    // DTO برای login
+    // DTOs
     public static class LoginRequest {
         private String username;
         private String password;
@@ -79,13 +78,15 @@ public class AuthController {
         public void setPassword(String password) { this.password = password; }
     }
 
-    // DTO جدید برای register
     public static class RegisterRequest {
         private String username;
         private String password;
+        private String role; // optional: SUPER_ADMIN, ADMIN, REPORTER or ROLE_SUPER_ADMIN
         public String getUsername() { return username; }
         public void setUsername(String username) { this.username = username; }
         public String getPassword() { return password; }
-        public void setPassword(String password) { this.password = password;}
+        public void setPassword(String password) { this.password = password; }
+        public String getRole() { return role; }
+        public void setRole(String role) { this.role = role; }
     }
 }

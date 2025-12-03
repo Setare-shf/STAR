@@ -3,16 +3,19 @@ package com.example.soring.boot_project.Config;
 import io.jsonwebtoken.*;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.stereotype.Component;
+import org.springframework.security.core.userdetails.UserDetails;
 
 import java.security.Key;
 import java.util.Date;
 
 @Component
 public class JWTUtility {
+
+    // بهتر است این مقدار را در application.properties قرار بدهی و با @Value بخوانی.
     private final String SECRET_KEY = "my-very-long-secret-key-for-spring-boot-project-2024-must-be-at-least-32-chars";
     private final Key key = Keys.hmacShaKeyFor(SECRET_KEY.getBytes());
-    private final long EXPIRATION_TIME = 86400000; // 24 ساعت
-    //توکن
+    private final long EXPIRATION_TIME = 86400000L; // 24h
+
     public String generateToken(String username) {
         return Jwts.builder()
                 .setSubject(username)
@@ -21,46 +24,41 @@ public class JWTUtility {
                 .signWith(key)
                 .compact();
     }
-    //استهخراج نام کاربری از توکن
+
+    private Claims extractAllClaims(String token) {
+        return Jwts.parserBuilder().setSigningKey(key).build().parseClaimsJws(token).getBody();
+    }
+
     public String extractUsername(String token) {
         try {
-            return Jwts.parserBuilder()
-                    .setSigningKey(key)
-                    .build()
-                    .parseClaimsJws(token)
-                    .getBody()
-                    .getSubject();
-        } catch (Exception e) {
-            System.out.println("Error extracting username: " + e.getMessage());
+            return extractAllClaims(token).getSubject();
+        } catch (JwtException e) {
             return null;
         }
     }
-    //بررسی اعتبار توکن
-    public boolean validateToken(String token) {
+
+    private boolean isTokenExpired(String token) {
         try {
-            Jwts.parserBuilder().setSigningKey(key).build().parseClaimsJws(token);
-            return !isTokenExpired(token);
-        } catch (ExpiredJwtException e) {
-            System.out.println("JWT expired: " + e.getMessage());
-            return false;
+            Date exp = extractAllClaims(token).getExpiration();
+            return exp.before(new Date());
         } catch (JwtException e) {
-            System.out.println("JWT validation error: " + e.getMessage());
-            return false;
+            return true;
         }
     }
 
-    //بررسی انقضای توکن
-    private boolean isTokenExpired(String token) {
+    // validate that token is not expired and belongs to the provided userDetails
+    public boolean validateToken(String token, UserDetails userDetails) {
+        final String username = extractUsername(token);
+        return username != null && username.equals(userDetails.getUsername()) && !isTokenExpired(token);
+    }
+
+    // legacy convenience (optional)
+    public boolean validateToken(String token) {
         try {
-            return Jwts.parserBuilder()
-                    .setSigningKey(key)
-                    .build()
-                    .parseClaimsJws(token)
-                    .getBody()
-                    .getExpiration()
-                    .before(new Date());
-        } catch (Exception e) {
-            return true;
+            extractAllClaims(token);
+            return !isTokenExpired(token);
+        } catch (JwtException e) {
+            return false;
         }
     }
 }

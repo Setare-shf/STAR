@@ -1,14 +1,7 @@
 package com.example.soring.boot_project.model;
-
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
-
+import lombok.*;
 import java.util.Objects;
-
-
 @Entity
 @Data
 @NoArgsConstructor
@@ -16,26 +9,13 @@ import java.util.Objects;
 @Builder
 @Table(name = "roles")
 public class Role {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    private String name; //super-admin,admin,proreter,User
 
-    public Long getId() {
-        return id;
-    }
+    private String name; // ROLE_SUPER_ADMIN , ROLE_ADMIN , ROLE_USER
 
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public String getName() {
-        return name;
-    }
-
-    public void setName(String name) {
-        this.name = name;
-    }
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -44,12 +24,8 @@ public class Role {
         return Objects.equals(id, role.id);
     }
 
-
-
-
     @Override
     public int hashCode() {
         return Objects.hash(id);
     }
 }
-
